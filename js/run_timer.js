@@ -143,11 +143,9 @@ const runTimer = {
 
 app.registerExtension({
   name: "LucianoTools.RunTimer",
-  setup() {
-    const settingId = "Luciano.RunTimer.Enabled";
-
-    app.ui.settings.addSetting({
-      id: settingId,
+  settings: [
+    {
+      id: "Luciano.RunTimer.Enabled",
       name: "Enable Run Timer",
       tooltip: "Adds a timer next to the Run Workflow button.",
       type: "boolean",
@@ -160,6 +158,6 @@ app.registerExtension({
           runTimer.cleanup();
         }
       },
-    });
-  },
+    },
+  ],
 });

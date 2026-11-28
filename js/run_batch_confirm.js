@@ -61,30 +61,10 @@ const batchConfirm = {
   },
 
   showConfirmationDialog(batchSize) {
-    // This logic is mostly from your original code, just namespaced
-    return new Promise(resolve => {
-        const overlay = document.createElement("div");
-        overlay.style = `position: fixed; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; z-index: 9999; font-family: sans-serif;`;
-        const dialog = document.createElement("div");
-        dialog.style = `background: #222; color: white; padding: 20px 30px; border-radius: 12px; box-shadow: 0 0 20px rgba(0,0,0,0.5); text-align: center; max-width: 400px;`;
-        const msg = document.createElement("p");
-        msg.textContent = `⚠️ You are about to run a batch of ${batchSize} images. Continue?`;
-        const buttons = document.createElement("div");
-        buttons.style = "margin-top: 20px; display: flex; justify-content: center; gap: 15px;";
-        const yesBtn = document.createElement("button");
-        yesBtn.textContent = "Yes, Run";
-        yesBtn.style = `background: #3b82f6; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: bold;`;
-        const cancelBtn = document.createElement("button");
-        cancelBtn.textContent = "Cancel";
-        cancelBtn.style = `background: #555; color: white; border: none; padding: 8px 16px; border-radius: 8px; cursor: pointer;`;
-        yesBtn.onclick = () => { document.body.removeChild(overlay); resolve(true); };
-        cancelBtn.onclick = () => { document.body.removeChild(overlay); resolve(false); };
-        buttons.appendChild(yesBtn);
-        buttons.appendChild(cancelBtn);
-        dialog.appendChild(msg);
-        dialog.appendChild(buttons);
-        overlay.appendChild(dialog);
-        document.body.appendChild(overlay);
+    return app.extensionManager.dialog.confirm({
+      title: "Confirm Batch Run",
+      message: `You are about to run a batch of ${batchSize} images. Continue?`,
+      type: "default"
     });
   }
 };
@@ -94,10 +74,9 @@ batchConfirm.patchedQueuePrompt.isPatchedByLuciano = true;
 
 app.registerExtension({
   name: "LucianoTools.BatchConfirm",
-  setup() {
-    const settingId = "Luciano.BatchConfirm.Enabled";
-    app.ui.settings.addSetting({
-      id: settingId,
+  settings: [
+    {
+      id: "Luciano.BatchConfirm.Enabled",
       name: "Enable Batch Confirmation",
       tooltip: "Shows a confirmation dialog before running a batch with more than 1 image.",
       type: "boolean",
@@ -110,6 +89,6 @@ app.registerExtension({
           batchConfirm.cleanup();
         }
       },
-    });
-  },
+    },
+  ],
 });

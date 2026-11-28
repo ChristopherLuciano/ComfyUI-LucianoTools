@@ -308,15 +308,14 @@ const pathDisplayController = {
 
 app.registerExtension({
     name: "LucianoTools.PathDisplay",
-    setup(app) {
-        const settingId = "Luciano.PathDisplay.Enabled";
-        app.ui.settings.addSetting({
-            id: settingId,
+    settings: [
+        {
+            id: "Luciano.PathDisplay.Enabled",
             name: "Luciano's Suite: Enable Path Display",
             tooltip: "Adds a 'Show Path' tooltip to the context menu and an overlay on the full-screen image viewer.",
             type: "boolean",
             defaultValue: true,
-           category: ["LucianoTools", "Path Display", "PathDisplay"],
+            category: ["LucianoTools", "Path Display", "PathDisplay"],
             onChange: (isEnabled) => {
                 if (isEnabled) {
                     pathDisplayController.setup();
@@ -324,9 +323,6 @@ app.registerExtension({
                     pathDisplayController.cleanup();
                 }
             },
-        });
-        if (app.ui.settings.getSettingValue(settingId)) {
-            pathDisplayController.setup();
-        }
-    },
+        },
+    ],
 });
