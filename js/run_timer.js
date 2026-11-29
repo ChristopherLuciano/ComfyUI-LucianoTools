@@ -12,7 +12,7 @@ const runTimer = {
     try {
         this.injectPulseStyle();
         const runButton = await this.waitForRunButton();
-        const actionBar = runButton.closest(".actionlet-content") || runButton.closest(".actionbar-content");
+        const actionBar = runButton.closest('[data-testid="actionbar-panel"]') || runButton.closest(".actionbar");
         if (!actionBar) {
             console.error("[Luciano's Suite - Run Timer] Could not find action bar!");
             this.cleanup();
@@ -37,7 +37,7 @@ const runTimer = {
   waitForRunButton() {
     return new Promise((resolve) => {
       const check = setInterval(() => {
-        const runButton = document.querySelector(".comfyui-queue-button button");
+        const runButton = document.querySelector('[data-testid="queue-button"]');
         if (runButton) { clearInterval(check); resolve(runButton); }
       }, 500);
     });
