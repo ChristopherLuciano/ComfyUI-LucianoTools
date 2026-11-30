@@ -4,8 +4,8 @@ import { app } from "../../scripts/app.js";
 // Feature 1: Image Viewer Path Overlay
 // =================================================================================
 const imageViewerPath = {
-    GALLERIA_MASK_SELECTOR: ".p-component-overlay, .p-galleria-mask, .p-dialog-mask", 
-    
+    LIGHTBOX_SELECTOR: '[data-mask][role="dialog"]',
+
     observer: null,
     navigationObserver: null,
     enabled: false,
@@ -14,7 +14,7 @@ const imageViewerPath = {
         if (this.enabled) return;
         this.enabled = true;
         console.log("[Luciano's Suite - Viewer Path] Setting up...");
-        this.attachGalleriaHook();
+        this.attachLightboxHook();
     },
 
     cleanup() {
@@ -29,26 +29,26 @@ const imageViewerPath = {
 
         const overlay = document.querySelector('#luciano-viewer-path');
         if (overlay) overlay.remove();
-        
-        const masks = document.querySelectorAll(this.GALLERIA_MASK_SELECTOR + "[data-luciano-initialized]");
+
+        const masks = document.querySelectorAll(this.LIGHTBOX_SELECTOR + "[data-luciano-initialized]");
         masks.forEach(mask => mask.removeAttribute('data-luciano-initialized'));
     },
 
-    attachGalleriaHook() {
+    attachLightboxHook() {
         if (this.observer) return;
-        
+
         const observer = new MutationObserver((mutationsList) => {
             if (!this.enabled) return;
             for (const mutation of mutationsList) {
                 if (mutation.type === 'childList') {
                     mutation.addedNodes.forEach(node => {
                         if (!(node instanceof HTMLElement)) return;
-                        const maskElement = this.GALLERIA_MASK_SELECTOR.split(', ').some(sel => node.classList.contains(sel.substring(1))) 
-                                            ? node 
-                                            : node.querySelector(this.GALLERIA_MASK_SELECTOR);
+                        const lightboxElement = node.matches(this.LIGHTBOX_SELECTOR)
+                                            ? node
+                                            : node.querySelector(this.LIGHTBOX_SELECTOR);
 
-                        if (maskElement) {
-                            setTimeout(() => this.handleModalInjection(maskElement), 100); 
+                        if (lightboxElement) {
+                            setTimeout(() => this.handleLightboxInjection(lightboxElement), 100);
                         }
                     });
                 }
@@ -56,7 +56,7 @@ const imageViewerPath = {
         });
 
         observer.observe(document.body, { childList: true, subtree: true });
-        this.observer = observer; 
+        this.observer = observer;
     },
 
     computeRelativePath(filename, subfolder) {
@@ -71,13 +71,13 @@ const imageViewerPath = {
 
     extractImageData(imageElement) {
         if (!imageElement) return null;
-        
+
         const srcUrl = imageElement.getAttribute("src");
         if (!srcUrl) return null;
 
         const query = srcUrl.split('?')[1];
         if (!query) return null;
-        
+
         const urlParams = new URLSearchParams(query);
         const filename = urlParams.get('filename');
         const subfolder = urlParams.get('subfolder');
@@ -90,24 +90,15 @@ const imageViewerPath = {
         return { filename, subfolder, width, height };
     },
 
-    extractImageDataFromActiveSlide(maskElement) {
-        const activeItem = maskElement.querySelector('.p-galleria-item[data-p-active="true"]') ||
-                           maskElement.querySelector('.p-galleria-item:not([style*="display: none"])');
-        
-        let imageElement;
-        if (activeItem) {
-            imageElement = activeItem.querySelector('img.galleria-image');
-        } else {
-            imageElement = maskElement.querySelector('img.galleria-image');
-        }
-        
+    extractImageDataFromLightbox(lightboxElement) {
+        const imageElement = lightboxElement.querySelector('img');
         return this.extractImageData(imageElement);
     },
-    
-    updatePathDisplay(maskElement) {
+
+    updatePathDisplay(lightboxElement) {
         if (!this.enabled) return;
-        const imageData = this.extractImageDataFromActiveSlide(maskElement);
-        const pathOverlay = maskElement.querySelector('#luciano-viewer-path');
+        const imageData = this.extractImageDataFromLightbox(lightboxElement);
+        const pathOverlay = lightboxElement.querySelector('#luciano-viewer-path');
 
         if (imageData && pathOverlay) {
             const relativePath = this.computeRelativePath(imageData.filename, imageData.subfolder);
@@ -115,31 +106,34 @@ const imageViewerPath = {
         }
     },
 
-    observeNavigation(galleriaComponentRoot) {
+    observeNavigation(lightboxElement) {
         if (!this.enabled) return;
-        const config = { childList: true, subtree: true };
+        const config = { childList: true, subtree: true, attributes: true, attributeFilter: ['src'] };
         const callback = (mutationsList) => {
             if (!this.enabled) return;
-            let needsUpdate = mutationsList.some(m => Array.from(m.addedNodes).some(n => (n.querySelector && n.querySelector('img.galleria-image')) || n.classList?.contains('galleria-image')));
+            let needsUpdate = mutationsList.some(m =>
+                m.type === 'attributes' ||
+                Array.from(m.addedNodes).some(n => n.tagName === 'IMG')
+            );
             if (needsUpdate) {
-                setTimeout(() => this.updatePathDisplay(galleriaComponentRoot.closest(this.GALLERIA_MASK_SELECTOR)), 100);
+                setTimeout(() => this.updatePathDisplay(lightboxElement), 100);
             }
         };
 
         if (this.navigationObserver) this.navigationObserver.disconnect();
         this.navigationObserver = new MutationObserver(callback.bind(this));
-        this.navigationObserver.observe(galleriaComponentRoot, config);
+        this.navigationObserver.observe(lightboxElement, config);
     },
-    
-    handleModalInjection(maskElement) {
+
+    handleLightboxInjection(lightboxElement) {
         if (!this.enabled) return;
-        if (maskElement.hasAttribute('data-luciano-initialized')) {
-            this.updatePathDisplay(maskElement);
+        if (lightboxElement.hasAttribute('data-luciano-initialized')) {
+            this.updatePathDisplay(lightboxElement);
             return;
         }
-        maskElement.setAttribute('data-luciano-initialized', 'true');
+        lightboxElement.setAttribute('data-luciano-initialized', 'true');
 
-        const imageData = this.extractImageDataFromActiveSlide(maskElement);
+        const imageData = this.extractImageDataFromLightbox(lightboxElement);
         if (!imageData) return;
 
         const relativePath = this.computeRelativePath(imageData.filename, imageData.subfolder);
@@ -148,23 +142,16 @@ const imageViewerPath = {
         const pathOverlay = document.createElement("div");
         pathOverlay.id = "luciano-viewer-path";
         pathOverlay.textContent = fullPathText;
-        
-        const viewerContent = maskElement.querySelector('.p-galleria-content');
-        if (viewerContent) {
-            viewerContent.style.position = 'relative'; 
-            pathOverlay.style = `
-                position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
-                background: rgba(0, 0, 0, 0.75); color: #00ff99; padding: 6px 12px; border-radius: 4px;
-                font-family: monospace; font-size: 14px; z-index: 1000; user-select: all; max-width: 90%;
-                overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-            `;
-            viewerContent.appendChild(pathOverlay);
-            
-            const galleriaItemsContainer = maskElement.querySelector('.p-galleria-items-container') || maskElement.querySelector('.p-galleria-content');
-            if (galleriaItemsContainer) {
-                 this.observeNavigation(galleriaItemsContainer);
-            }
-        }
+
+        pathOverlay.style = `
+            position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.75); color: #00ff99; padding: 6px 12px; border-radius: 4px;
+            font-family: monospace; font-size: 14px; z-index: 1000; user-select: all; max-width: 90%;
+            overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+        `;
+        lightboxElement.appendChild(pathOverlay);
+
+        this.observeNavigation(lightboxElement);
     }
 };
 
@@ -172,8 +159,8 @@ const imageViewerPath = {
 // Feature 2: Context Menu Path Tooltip
 // =================================================================================
 const contextMenuPath = {
-    ITEM_SELECTOR: ".task-item", 
-    lastClickedPath: null, 
+    ITEM_SELECTOR: "[data-job-id]",
+    lastClickedPath: null,
     observer: null,
     rightClickHandler: null,
     enabled: false,
@@ -215,8 +202,8 @@ const contextMenuPath = {
         document.body.appendChild(tooltip);
         tooltip.textContent = text;
         tooltip.style = `
-            position: fixed; top: ${e.clientY + 5}px; left: ${e.clientX + 10}px; 
-            background: #444; color: #fff; padding: 4px 8px; border-radius: 4px; 
+            position: fixed; top: ${e.clientY + 5}px; left: ${e.clientX + 10}px;
+            background: #444; color: #fff; padding: 4px 8px; border-radius: 4px;
             box-shadow: 0 2px 5px rgba(0,0,0,0.4); z-index: 10002;
             font-family: monospace; font-size: 12px; pointer-events: none;
         `;
@@ -225,16 +212,16 @@ const contextMenuPath = {
     _handleRightClick(e) {
         if (!this.enabled) return;
         this.lastClickedPath = null;
-        const item = e.target.closest(this.ITEM_SELECTOR); 
+        const item = e.target.closest(this.ITEM_SELECTOR);
         if (item) {
-            const imgElement = item.querySelector(".task-output-image"); 
+            const imgElement = item.querySelector("img");
             if (imgElement) {
                 const srcUrl = imgElement.getAttribute("src");
                 if (srcUrl) {
                     const query = srcUrl.split('?')[1];
                     if (query) {
                         const urlParams = new URLSearchParams(query);
-                        const filename = urlParams.get('filename'); 
+                        const filename = urlParams.get('filename');
                         const subfolder = urlParams.get('subfolder');
                         if (filename) {
                             this.lastClickedPath = imageViewerPath.computeRelativePath(filename, subfolder);
@@ -257,33 +244,37 @@ const contextMenuPath = {
             if (!this.enabled) return;
             for (const mutation of mutationsList) {
                 for (const node of mutation.addedNodes) {
-                    if (!(node instanceof HTMLElement) || !node.classList.contains('p-contextmenu')) continue;
-                    const menuRoot = node;
-                    if (this.lastClickedPath && !menuRoot.hasAttribute('data-luciano-processed')) { 
-                        menuRoot.setAttribute('data-luciano-processed', 'true');
-                        const menuList = menuRoot.querySelector('.p-contextmenu-root-list');
-                        if (!menuList) continue;
-                        const newItem = document.createElement("li");
-                        newItem.id = "luciano-show-path-item";
-                        newItem.className = "p-contextmenu-item";
-                        newItem.innerHTML = `
-                            <div class="p-contextmenu-item-content"><a class="p-contextmenu-item-link" style="cursor: default;" tabindex="-1"><span class="p-contextmenu-item-icon pi pi-info-circle"></span><span class="p-contextmenu-item-label">Show Path</span></a></div>
-                        `;
-                        newItem.onmouseenter = (e) => {
-                            const path = this.lastClickedPath; 
-                            if (!path) return;
-                            const pathText = `Path: ${path}`; 
-                            const rect = e.currentTarget.getBoundingClientRect();
-                            this.manageTooltip({ clientX: rect.right, clientY: rect.top }, pathText, true);
-                        };
-                        newItem.onmouseleave = (e) => this.manageTooltip(e, null, false);
-                        menuList.insertBefore(newItem, menuList.firstChild);
+                    if (!(node instanceof HTMLElement)) continue;
+
+                    const popover = node.matches('.p-overlay') ? node : node.querySelector('.p-overlay');
+                    if (popover) {
+                        if (this.lastClickedPath && !popover.hasAttribute('data-luciano-processed')) {
+                            popover.setAttribute('data-luciano-processed', 'true');
+                            const container = popover.firstElementChild;
+                            if (!container) continue;
+                            const newButton = document.createElement("button");
+                            newButton.id = "luciano-show-path-item";
+                            newButton.className = "w-full text-left px-3 py-2 text-sm hover:bg-interface-hover rounded-md text-foreground";
+                            newButton.textContent = "Show Path";
+                            newButton.onmouseenter = (e) => {
+                                const path = this.lastClickedPath;
+                                if (!path) return;
+                                const pathText = `Path: ${path}`;
+                                const rect = e.currentTarget.getBoundingClientRect();
+                                this.manageTooltip({ clientX: rect.right, clientY: rect.top }, pathText, true);
+                            };
+                            newButton.onmouseleave = (e) => this.manageTooltip(e, null, false);
+                            container.insertBefore(newButton, container.firstChild);
+                        }
                     }
                 }
                 for (const node of mutation.removedNodes) {
-                     if (!(node instanceof HTMLElement) || !node.classList.contains('p-contextmenu')) continue;
-                     this.lastClickedPath = null; 
-                     this.manageTooltip(null, null, false);
+                    if (!(node instanceof HTMLElement)) continue;
+                    const popover = node.matches('.p-overlay') ? node : node.querySelector('.p-overlay');
+                    if (popover) {
+                        this.lastClickedPath = null;
+                        this.manageTooltip(null, null, false);
+                    }
                 }
             }
         };
@@ -293,7 +284,7 @@ const contextMenuPath = {
 };
 
 // =================================================================================
-// Main Controller and Settings 
+// Main Controller and Settings
 // =================================================================================
 const pathDisplayController = {
     setup() {
