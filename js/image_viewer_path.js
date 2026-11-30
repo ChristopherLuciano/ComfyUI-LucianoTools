@@ -240,6 +240,13 @@ const contextMenuPath = {
                 return imageViewerPath.computeRelativePath(filename, subfolder);
             }
         }
+        const span = jobItem.querySelector("span[title]");
+        if (span) {
+            const title = span.getAttribute("title");
+            if (title && title.includes(".")) {
+                return imageViewerPath.computeRelativePath(title, null);
+            }
+        }
         return null;
     },
 
