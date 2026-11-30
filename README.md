@@ -2,6 +2,8 @@
 
 A collection of useful user interface extensions for ComfyUI to improve workflow and provide helpful feedback.
 
+> **v0.2.0** — Updated for **ComfyUI 0.46.0** (frontend v1.46.0). All extensions now use the modern Reka UI component selectors, V3 `comfy_entrypoint`, and the current settings API.
+
 ---
 ## Features
 
