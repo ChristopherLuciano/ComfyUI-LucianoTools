@@ -160,7 +160,9 @@ const imageViewerPath = {
 // =================================================================================
 const contextMenuPath = {
     ITEM_SELECTOR: "[data-job-id]",
+    lastClickedPath: null,
     observer: null,
+    rightClickHandler: null,
     enabled: false,
 
     setup() {
@@ -168,6 +170,7 @@ const contextMenuPath = {
         this.enabled = true;
         console.log("[Luciano's Suite - Context Menu Path] Setting up...");
         setTimeout(() => {
+            this.attachRightClickHook();
             this.observeContextMenu();
         }, 500);
     },
@@ -178,7 +181,9 @@ const contextMenuPath = {
         console.log("[Luciano's Suite - Context Menu Path] Cleaning up...");
 
         if (this.observer) this.observer.disconnect();
+        if (this.rightClickHandler) document.removeEventListener("contextmenu", this.rightClickHandler, true);
         this.observer = null;
+        this.rightClickHandler = null;
 
         this.manageTooltip(null, null, false);
         const customMenuItem = document.querySelector("#luciano-show-path-item");
@@ -202,6 +207,20 @@ const contextMenuPath = {
             box-shadow: 0 2px 5px rgba(0,0,0,0.4); z-index: 10002;
             font-family: monospace; font-size: 12px; pointer-events: none;
         `;
+    },
+
+    _handleRightClick(e) {
+        if (!this.enabled) return;
+        this.lastClickedPath = null;
+        const item = e.target.closest(this.ITEM_SELECTOR);
+        if (item) {
+            this.lastClickedPath = this.extractPathFromJobItem(item);
+        }
+    },
+
+    attachRightClickHook() {
+        if (!this.rightClickHandler) this.rightClickHandler = this._handleRightClick.bind(this);
+        document.addEventListener("contextmenu", this.rightClickHandler, true);
     },
 
     extractPathFromJobItem(jobItem) {
@@ -236,6 +255,21 @@ const contextMenuPath = {
         menu.insertBefore(newItem, menu.firstChild);
     },
 
+    resolvePathForMenu(menu) {
+        const labelledBy = menu.getAttribute('aria-labelledby');
+        if (labelledBy) {
+            const trigger = document.getElementById(labelledBy);
+            if (trigger) {
+                const jobItem = trigger.closest('[data-job-id]');
+                if (jobItem) {
+                    const path = this.extractPathFromJobItem(jobItem);
+                    if (path) return path;
+                }
+            }
+        }
+        return this.lastClickedPath;
+    },
+
     observeContextMenu() {
         const targetNode = document.body;
         const config = { childList: true };
@@ -249,19 +283,10 @@ const contextMenuPath = {
                         ? node
                         : node.querySelector('[role="menu"][data-reka-menu-content]');
                     if (menu && !menu.hasAttribute('data-luciano-processed')) {
-                        const labelledBy = menu.getAttribute('aria-labelledby');
-                        if (labelledBy) {
-                            const trigger = document.getElementById(labelledBy);
-                            if (trigger) {
-                                const jobItem = trigger.closest('[data-job-id]');
-                                if (jobItem) {
-                                    const path = this.extractPathFromJobItem(jobItem);
-                                    if (path) {
-                                        menu.setAttribute('data-luciano-processed', 'true');
-                                        this.injectShowPathItem(menu, path);
-                                    }
-                                }
-                            }
+                        const path = this.resolvePathForMenu(menu);
+                        if (path) {
+                            menu.setAttribute('data-luciano-processed', 'true');
+                            this.injectShowPathItem(menu, path);
                         }
                     }
                 }
@@ -271,6 +296,7 @@ const contextMenuPath = {
                         ? node
                         : node.querySelector('[role="menu"][data-reka-menu-content]');
                     if (menu) {
+                        this.lastClickedPath = null;
                         this.manageTooltip(null, null, false);
                     }
                 }
