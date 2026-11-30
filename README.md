@@ -23,7 +23,7 @@ This suite currently several extensions which can be enabled or disabled indepen
   
 | Queue Listing                       | Full Preview                           |
 | ----------------------------------- | ----------------------------------- |
-| ![queue](https://github.com/user-attachments/assets/ac8fcaf9-a4c2-44f4-9653-b6bd58deced4) | ![full](https://github.com/user-attachments/assets/435f4a57-5203-4f44-99d4-b7a51eb0d30e) |
+| ![queue](https://github.com/user-attachments/assets/68024312-e98b-48c2-a9a8-9fea89e9320d) | ![full](https://github.com/user-attachments/assets/435f4a57-5203-4f44-99d4-b7a51eb0d30e) |
 
 #### 3. Run Timer
 - **Live Timer:** Shows a `MM:SS` timer next to the "Queue Prompt" button while a prompt is running.
