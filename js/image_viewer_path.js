@@ -227,17 +227,20 @@ const contextMenuPath = {
     },
 
     extractPathFromJobItem(jobItem) {
-        const imgElement = jobItem.querySelector("img");
-        if (!imgElement) return null;
-        const srcUrl = imgElement.getAttribute("src");
-        if (!srcUrl) return null;
-        const query = srcUrl.split('?')[1];
-        if (!query) return null;
-        const urlParams = new URLSearchParams(query);
-        const filename = urlParams.get('filename');
-        const subfolder = urlParams.get('subfolder');
-        if (!filename) return null;
-        return imageViewerPath.computeRelativePath(filename, subfolder);
+        const elements = jobItem.querySelectorAll("[src], [href]");
+        for (const el of elements) {
+            const url = el.getAttribute("src") || el.getAttribute("href");
+            if (!url) continue;
+            const query = url.split('?')[1];
+            if (!query) continue;
+            const urlParams = new URLSearchParams(query);
+            const filename = urlParams.get('filename');
+            const subfolder = urlParams.get('subfolder');
+            if (filename) {
+                return imageViewerPath.computeRelativePath(filename, subfolder);
+            }
+        }
+        return null;
     },
 
     injectShowPathItem(menu, path) {
