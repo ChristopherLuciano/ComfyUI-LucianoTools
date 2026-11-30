@@ -246,32 +246,38 @@ const contextMenuPath = {
                 for (const node of mutation.addedNodes) {
                     if (!(node instanceof HTMLElement)) continue;
 
-                    const popover = node.matches('.p-overlay') ? node : node.querySelector('.p-overlay');
-                    if (popover) {
-                        if (this.lastClickedPath && !popover.hasAttribute('data-luciano-processed')) {
-                            popover.setAttribute('data-luciano-processed', 'true');
-                            const container = popover.firstElementChild;
-                            if (!container) continue;
-                            const newButton = document.createElement("button");
-                            newButton.id = "luciano-show-path-item";
-                            newButton.className = "w-full text-left px-3 py-2 text-sm hover:bg-interface-hover rounded-md text-foreground";
-                            newButton.textContent = "Show Path";
-                            newButton.onmouseenter = (e) => {
+                    const menu = node.matches('[role="menu"][data-reka-menu-content]')
+                        ? node
+                        : node.querySelector('[role="menu"][data-reka-menu-content]');
+                    if (menu) {
+                        if (this.lastClickedPath && !menu.hasAttribute('data-luciano-processed')) {
+                            menu.setAttribute('data-luciano-processed', 'true');
+                            const newItem = document.createElement("div");
+                            newItem.id = "luciano-show-path-item";
+                            newItem.setAttribute("data-reka-collection-item", "");
+                            newItem.setAttribute("role", "menuitem");
+                            newItem.setAttribute("tabindex", "-1");
+                            newItem.setAttribute("aria-label", "Show Path");
+                            newItem.className = "flex min-h-8 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent";
+                            newItem.innerHTML = `<span class="min-w-0 flex-1"><span class="block truncate">Show Path</span></span>`;
+                            newItem.onmouseenter = (e) => {
                                 const path = this.lastClickedPath;
                                 if (!path) return;
                                 const pathText = `Path: ${path}`;
                                 const rect = e.currentTarget.getBoundingClientRect();
                                 this.manageTooltip({ clientX: rect.right, clientY: rect.top }, pathText, true);
                             };
-                            newButton.onmouseleave = (e) => this.manageTooltip(e, null, false);
-                            container.insertBefore(newButton, container.firstChild);
+                            newItem.onmouseleave = (e) => this.manageTooltip(e, null, false);
+                            menu.insertBefore(newItem, menu.firstChild);
                         }
                     }
                 }
                 for (const node of mutation.removedNodes) {
                     if (!(node instanceof HTMLElement)) continue;
-                    const popover = node.matches('.p-overlay') ? node : node.querySelector('.p-overlay');
-                    if (popover) {
+                    const menu = node.matches('[role="menu"][data-reka-menu-content]')
+                        ? node
+                        : node.querySelector('[role="menu"][data-reka-menu-content]');
+                    if (menu) {
                         this.lastClickedPath = null;
                         this.manageTooltip(null, null, false);
                     }
