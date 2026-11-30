@@ -325,4 +325,10 @@ app.registerExtension({
             },
         },
     ],
+    setup() {
+        const isEnabled = app.extensionManager.setting.get("Luciano.PathDisplay.Enabled");
+        if (isEnabled) {
+            pathDisplayController.setup();
+        }
+    },
 });

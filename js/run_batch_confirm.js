@@ -91,4 +91,10 @@ app.registerExtension({
       },
     },
   ],
+  setup() {
+    const isEnabled = app.extensionManager.setting.get("Luciano.BatchConfirm.Enabled");
+    if (isEnabled) {
+      batchConfirm.setup();
+    }
+  },
 });

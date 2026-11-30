@@ -160,4 +160,10 @@ app.registerExtension({
       },
     },
   ],
+  setup() {
+    const isEnabled = app.extensionManager.setting.get("Luciano.RunTimer.Enabled");
+    if (isEnabled) {
+      runTimer.setup();
+    }
+  },
 });
