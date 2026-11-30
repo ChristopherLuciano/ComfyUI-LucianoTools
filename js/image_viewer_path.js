@@ -160,9 +160,7 @@ const imageViewerPath = {
 // =================================================================================
 const contextMenuPath = {
     ITEM_SELECTOR: "[data-job-id]",
-    lastClickedPath: null,
     observer: null,
-    rightClickHandler: null,
     enabled: false,
 
     setup() {
@@ -170,7 +168,6 @@ const contextMenuPath = {
         this.enabled = true;
         console.log("[Luciano's Suite - Context Menu Path] Setting up...");
         setTimeout(() => {
-            this.attachRightClickHook();
             this.observeContextMenu();
         }, 500);
     },
@@ -181,9 +178,7 @@ const contextMenuPath = {
         console.log("[Luciano's Suite - Context Menu Path] Cleaning up...");
 
         if (this.observer) this.observer.disconnect();
-        if (this.rightClickHandler) document.removeEventListener("contextmenu", this.rightClickHandler, true);
         this.observer = null;
-        this.rightClickHandler = null;
 
         this.manageTooltip(null, null, false);
         const customMenuItem = document.querySelector("#luciano-show-path-item");
@@ -209,32 +204,36 @@ const contextMenuPath = {
         `;
     },
 
-    _handleRightClick(e) {
-        if (!this.enabled) return;
-        this.lastClickedPath = null;
-        const item = e.target.closest(this.ITEM_SELECTOR);
-        if (item) {
-            const imgElement = item.querySelector("img");
-            if (imgElement) {
-                const srcUrl = imgElement.getAttribute("src");
-                if (srcUrl) {
-                    const query = srcUrl.split('?')[1];
-                    if (query) {
-                        const urlParams = new URLSearchParams(query);
-                        const filename = urlParams.get('filename');
-                        const subfolder = urlParams.get('subfolder');
-                        if (filename) {
-                            this.lastClickedPath = imageViewerPath.computeRelativePath(filename, subfolder);
-                        }
-                    }
-                }
-            }
-        }
+    extractPathFromJobItem(jobItem) {
+        const imgElement = jobItem.querySelector("img");
+        if (!imgElement) return null;
+        const srcUrl = imgElement.getAttribute("src");
+        if (!srcUrl) return null;
+        const query = srcUrl.split('?')[1];
+        if (!query) return null;
+        const urlParams = new URLSearchParams(query);
+        const filename = urlParams.get('filename');
+        const subfolder = urlParams.get('subfolder');
+        if (!filename) return null;
+        return imageViewerPath.computeRelativePath(filename, subfolder);
     },
 
-    attachRightClickHook() {
-        if (!this.rightClickHandler) this.rightClickHandler = this._handleRightClick.bind(this);
-        document.addEventListener("contextmenu", this.rightClickHandler, true);
+    injectShowPathItem(menu, path) {
+        const newItem = document.createElement("div");
+        newItem.id = "luciano-show-path-item";
+        newItem.setAttribute("data-reka-collection-item", "");
+        newItem.setAttribute("role", "menuitem");
+        newItem.setAttribute("tabindex", "-1");
+        newItem.setAttribute("aria-label", "Show Path");
+        newItem.className = "flex min-h-8 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent";
+        newItem.innerHTML = `<i class="icon-[lucide--folder-open] size-4 shrink-0"></i><span class="min-w-0 flex-1"><span class="block truncate">Show Path</span></span>`;
+        newItem.onmouseenter = (e) => {
+            const pathText = `Path: ${path}`;
+            const rect = e.currentTarget.getBoundingClientRect();
+            this.manageTooltip({ clientX: rect.right, clientY: rect.top }, pathText, true);
+        };
+        newItem.onmouseleave = (e) => this.manageTooltip(e, null, false);
+        menu.insertBefore(newItem, menu.firstChild);
     },
 
     observeContextMenu() {
@@ -249,26 +248,20 @@ const contextMenuPath = {
                     const menu = node.matches('[role="menu"][data-reka-menu-content]')
                         ? node
                         : node.querySelector('[role="menu"][data-reka-menu-content]');
-                    if (menu) {
-                        if (this.lastClickedPath && !menu.hasAttribute('data-luciano-processed')) {
-                            menu.setAttribute('data-luciano-processed', 'true');
-                            const newItem = document.createElement("div");
-                            newItem.id = "luciano-show-path-item";
-                            newItem.setAttribute("data-reka-collection-item", "");
-                            newItem.setAttribute("role", "menuitem");
-                            newItem.setAttribute("tabindex", "-1");
-                            newItem.setAttribute("aria-label", "Show Path");
-                            newItem.className = "flex min-h-8 cursor-default items-center gap-2 rounded-md px-3 py-1.5 text-sm outline-none data-disabled:opacity-50 data-highlighted:bg-accent";
-                            newItem.innerHTML = `<span class="min-w-0 flex-1"><span class="block truncate">Show Path</span></span>`;
-                            newItem.onmouseenter = (e) => {
-                                const path = this.lastClickedPath;
-                                if (!path) return;
-                                const pathText = `Path: ${path}`;
-                                const rect = e.currentTarget.getBoundingClientRect();
-                                this.manageTooltip({ clientX: rect.right, clientY: rect.top }, pathText, true);
-                            };
-                            newItem.onmouseleave = (e) => this.manageTooltip(e, null, false);
-                            menu.insertBefore(newItem, menu.firstChild);
+                    if (menu && !menu.hasAttribute('data-luciano-processed')) {
+                        const labelledBy = menu.getAttribute('aria-labelledby');
+                        if (labelledBy) {
+                            const trigger = document.getElementById(labelledBy);
+                            if (trigger) {
+                                const jobItem = trigger.closest('[data-job-id]');
+                                if (jobItem) {
+                                    const path = this.extractPathFromJobItem(jobItem);
+                                    if (path) {
+                                        menu.setAttribute('data-luciano-processed', 'true');
+                                        this.injectShowPathItem(menu, path);
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -278,7 +271,6 @@ const contextMenuPath = {
                         ? node
                         : node.querySelector('[role="menu"][data-reka-menu-content]');
                     if (menu) {
-                        this.lastClickedPath = null;
                         this.manageTooltip(null, null, false);
                     }
                 }
