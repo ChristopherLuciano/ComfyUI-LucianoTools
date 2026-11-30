@@ -181,7 +181,10 @@ const contextMenuPath = {
         console.log("[Luciano's Suite - Context Menu Path] Cleaning up...");
 
         if (this.observer) this.observer.disconnect();
-        if (this.rightClickHandler) document.removeEventListener("contextmenu", this.rightClickHandler, true);
+        if (this.rightClickHandler) {
+            document.removeEventListener("contextmenu", this.rightClickHandler, true);
+            document.removeEventListener("click", this.rightClickHandler, true);
+        }
         this.observer = null;
         this.rightClickHandler = null;
 
@@ -209,9 +212,8 @@ const contextMenuPath = {
         `;
     },
 
-    _handleRightClick(e) {
+    _handleJobInteraction(e) {
         if (!this.enabled) return;
-        this.lastClickedPath = null;
         const item = e.target.closest(this.ITEM_SELECTOR);
         if (item) {
             this.lastClickedPath = this.extractPathFromJobItem(item);
@@ -219,8 +221,9 @@ const contextMenuPath = {
     },
 
     attachRightClickHook() {
-        if (!this.rightClickHandler) this.rightClickHandler = this._handleRightClick.bind(this);
+        if (!this.rightClickHandler) this.rightClickHandler = this._handleJobInteraction.bind(this);
         document.addEventListener("contextmenu", this.rightClickHandler, true);
+        document.addEventListener("click", this.rightClickHandler, true);
     },
 
     extractPathFromJobItem(jobItem) {
@@ -255,21 +258,6 @@ const contextMenuPath = {
         menu.insertBefore(newItem, menu.firstChild);
     },
 
-    resolvePathForMenu(menu) {
-        const labelledBy = menu.getAttribute('aria-labelledby');
-        if (labelledBy) {
-            const trigger = document.getElementById(labelledBy);
-            if (trigger) {
-                const jobItem = trigger.closest('[data-job-id]');
-                if (jobItem) {
-                    const path = this.extractPathFromJobItem(jobItem);
-                    if (path) return path;
-                }
-            }
-        }
-        return this.lastClickedPath;
-    },
-
     observeContextMenu() {
         const targetNode = document.body;
         const config = { childList: true };
@@ -283,7 +271,7 @@ const contextMenuPath = {
                         ? node
                         : node.querySelector('[role="menu"][data-reka-menu-content]');
                     if (menu && !menu.hasAttribute('data-luciano-processed')) {
-                        const path = this.resolvePathForMenu(menu);
+                        const path = this.lastClickedPath;
                         if (path) {
                             menu.setAttribute('data-luciano-processed', 'true');
                             this.injectShowPathItem(menu, path);
